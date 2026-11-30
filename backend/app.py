@@ -48,6 +48,20 @@ def worker_loop():
             print(f"[worker] error scoring flow: {e}", file=sys.stderr)
 
 
+def _bounded_int_arg(name, default, minimum, maximum):
+    """Parse and bound an integer query parameter for public API endpoints."""
+    raw = request.args.get(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be an integer")
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}")
+    return value
+
+
 def ensure_started():
     if not _worker_started.is_set():
         _worker_started.set()
@@ -74,16 +88,26 @@ def api_status():
 
 @app.route("/api/flows")
 def api_flows():
+    try:
+        limit = _bounded_int_arg("limit", 100, 1, 500)
+        tier = request.args.get("tier")
+        if tier is not None and tier not in {"Low", "Medium", "High", "Critical"}:
+            return jsonify({"error": "tier must be one of: Low, Medium, High, Critical"}), 400
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
     ensure_started()
-    limit = int(request.args.get("limit", 100))
-    tier = request.args.get("tier")
     return jsonify(store.recent_flows(limit=limit, tier=tier))
 
 
 @app.route("/api/metrics")
 def api_metrics():
+    try:
+        since = _bounded_int_arg("since_seconds", 3600, 1, 604800)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
     ensure_started()
-    since = int(request.args.get("since_seconds", 3600))
     return jsonify({
         "engine_stats": store.engine_stats(),
         "tier_counts_last_hour": store.tier_counts(since_seconds=since),
