@@ -133,6 +133,7 @@ class NetFlowV5Collector:
         self.packets_received = 0
         self.flows_received = 0
         self.malformed_packets = 0
+        self.dropped_flows = 0
 
     def start(self):
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -172,13 +173,15 @@ class NetFlowV5Collector:
                 try:
                     self.out_queue.put_nowait(flow)
                 except queue.Full:
-                    pass  # drop under extreme load rather than block the collector
+                    # Preserve UDP ingestion responsiveness while making loss visible.
+                    self.dropped_flows += 1
 
     def stats(self):
         return {
             "packets_received": self.packets_received,
             "flows_received": self.flows_received,
             "malformed_packets": self.malformed_packets,
+            "dropped_flows": self.dropped_flows,
             "queue_depth": self.out_queue.qsize(),
             "bind": f"{self.bind_host}:{self.port}",
         }

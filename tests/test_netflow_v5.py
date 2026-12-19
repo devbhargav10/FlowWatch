@@ -4,6 +4,15 @@ from backend.collector.netflow_v5 import HEADER_FMT, RECORD_FMT, parse_packet
 
 
 class NetFlowV5ParserTests(unittest.TestCase):
+    def test_collector_stats_include_dropped_flow_counter(self):
+        import queue
+        from backend.collector.netflow_v5 import NetFlowV5Collector
+
+        collector = NetFlowV5Collector(out_queue=queue.Queue(maxsize=1))
+        stats = collector.stats()
+
+        self.assertEqual(stats["dropped_flows"], 0)
+
     def test_rejects_short_header(self):
         self.assertEqual(parse_packet(b"short"), [])
 
