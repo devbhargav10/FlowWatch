@@ -13,13 +13,16 @@ FEATURES = ["packets", "bytes", "duration_ms", "pkt_rate", "byte_rate", "avg_pkt
 
 
 def extract_features(flow: dict) -> list:
-    duration_s = max(flow.get("duration_ms", 0) / 1000.0, 0.001)
+    duration_ms = max(flow.get("duration_ms", 0), 0)
+    # Keep the observed duration as a feature, but clamp the divisor so
+    # zero-duration records cannot cause division by zero.
+    duration_s = max(duration_ms / 1000.0, 0.001)
     packets = flow.get("packets", 0)
     byts = flow.get("bytes", 0)
     return [
         packets,
         byts,
-        duration_s * 1000.0,
+        duration_ms,
         packets / duration_s,
         byts / duration_s,
         byts / max(packets, 1),
